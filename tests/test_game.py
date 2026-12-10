@@ -16,3 +16,12 @@ def test_simulator_reaches_terminal_state_without_hardware() -> None:
         assert manager.snapshot()["state"] != GameState.ERROR.value
     finally:
         manager.shutdown()
+
+
+def test_simple_solo_always_registers_one_player() -> None:
+    manager = GameManager(Settings(mode="simulator", play_mode="simple_solo", player_count=4))
+    try:
+        assert manager.settings.play_mode == "simple_solo"
+        assert manager.settings.player_count == 1
+    finally:
+        manager.shutdown()

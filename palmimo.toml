@@ -35,9 +35,9 @@ description = "実機なしのSimulator Modeか、Palmimo実機のHardware Mode�
 
 [params.play_mode]
 type = "enum"
-choices = ["solo", "multiplayer", "survival", "time_attack", "practice"]
+choices = ["simple_solo", "solo", "multiplayer", "survival", "time_attack", "practice"]
 default = "solo"
-description = "SOLOまたはMULTIPLAYER"
+description = "SIMPLE SOLO（簡単な1人用）、SOLO、MULTIPLAYERなどから選択"
 
 [params.difficulty]
 type = "enum"

@@ -8,6 +8,7 @@ import random
 import threading
 import time
 from collections import deque
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
@@ -185,6 +186,8 @@ class GameManager:
     """状態遷移を一元管理し、Web/APIとロボット制御を仲介する。"""
 
     def __init__(self, settings: Settings) -> None:
+        if settings.play_mode == "simple_solo":
+            settings = replace(settings, player_count=1)
         self.settings = settings
         self._lock = threading.RLock()
         self._stop_event = threading.Event()
@@ -239,6 +242,14 @@ class GameManager:
         with self._lock:
             if self._thread and self._thread.is_alive():
                 return
+            if self._pending_settings is not None and self._snapshot.state in {
+                GameState.IDLE,
+                GameState.GAME_CLEAR,
+                GameState.GAME_OVER,
+                GameState.TIME_UP,
+            }:
+                self._apply_pending_settings()
+                self._tracker = PlayerTracker(self.settings.player_count)
             self._stop_event.clear()
             self._pause_event.clear()
             self._started_at = time.monotonic()
@@ -315,8 +326,17 @@ class GameManager:
             candidate["volume"] = int(candidate["volume"])
             candidate["game_time"] = int(candidate["game_time"])
             candidate["goal_line_x"] = float(candidate["goal_line_x"])
-            if candidate["play_mode"] not in {"solo", "multiplayer", "survival", "time_attack", "practice"}:
+            if candidate["play_mode"] not in {
+                "simple_solo",
+                "solo",
+                "multiplayer",
+                "survival",
+                "time_attack",
+                "practice",
+            }:
                 raise ValueError("play_mode is invalid")
+            if candidate["play_mode"] == "simple_solo":
+                candidate["player_count"] = 1
             if candidate["goal_mode"] not in {"manual", "image_line", "external_camera"}:
                 raise ValueError("goal_mode is invalid")
             if not 0.0 < candidate["motion_threshold"] <= 1.0:

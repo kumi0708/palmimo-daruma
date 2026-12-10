@@ -19,7 +19,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--mode", choices=("simulator", "hardware"), default="simulator")
     parser.add_argument(
         "--play-mode",
-        choices=("solo", "multiplayer", "survival", "time_attack", "practice"),
+        choices=("simple_solo", "solo", "multiplayer", "survival", "time_attack", "practice"),
         default="solo",
     )
     parser.add_argument("--difficulty", choices=tuple(DIFFICULTIES), default="normal")
@@ -40,7 +40,7 @@ def parse_args() -> argparse.Namespace:
     args = parser.parse_args()
     if not 1 <= args.player_count <= 4:
         parser.error("--player-count は1から4の範囲で指定してください")
-    if args.play_mode == "solo":
+    if args.play_mode in {"simple_solo", "solo"}:
         args.player_count = 1
     if args.game_time < 1:
         parser.error("--game-time は1以上で指定してください")

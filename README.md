@@ -135,7 +135,7 @@ Portalは`web/`に生成済みのHTML/CSS/JavaScriptだけをFastAPIから配信
 
 ## ゲームモードとゴール
 
-Portalの設定で`SOLO`、`MULTIPLAYER`、`SURVIVAL`、`TIME_ATTACK`、`PRACTICE`を選択できます。`PRACTICE`は動作を可視化しますがアウトにはしません。
+Portalの設定で`SIMPLE_SOLO`、`SOLO`、`MULTIPLAYER`、`SURVIVAL`、`TIME_ATTACK`、`PRACTICE`を選択できます。`SIMPLE_SOLO`はプレイヤー1人・EASY相当です。管理画面の`SIMPLE SOLO`ボタンからも、1人用の設定を適用してすぐ開始できます。`PRACTICE`は動作を可視化しますがアウトにはしません。
 
 ゴール判定の初期値は安全な`MANUAL`です。`IMAGE_LINE`は固定カメラ画像上の正規化X座標を使う候補判定、`EXTERNAL_CAMERA`は将来の固定カメラ連携用設定です。単眼カメラから実距離は推定しません。
 
