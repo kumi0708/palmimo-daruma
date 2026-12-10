@@ -43,6 +43,18 @@ uv run python main.py --mode simulator --play-mode solo
 - プレイヤーごとの`SAFE`、`MOVING`、`OUT`、`GOAL`、`UNKNOWN`
 - 動作スコア、残り時間、START / PAUSE / RESET / SETTINGS / EMERGENCY STOP
 
+### SIMPLE SOLOをすぐ遊ぶ
+
+一人で試す場合は、次のコマンドでSimulatorを起動します。
+
+```powershell
+uv run python main.py --mode simulator --play-mode simple_solo --difficulty easy --camera-input webcam
+```
+
+ブラウザで`http://localhost:8000/`を開き、`SIMPLE SOLO`を押してください。プレイヤー登録後、Palmimoが後ろを向いて詠唱し、振り返って静止判定を行います。安全にゴールした場合は、管理画面のプレイヤー行にある`GOAL`を押すと`GAME_CLEAR`になります。動作判定だけを確認する場合は、身体を動かして`OUT`判定を発生させます。
+
+Webカメラを使わず画面とゲーム状態だけを確認する場合は、`--camera-input synthetic`に変更できます。Simulatorではロボットの動作・表情・発声文を再現し、発声文はログへ出力します。Piper音声の生成確認は、後述の「Piper音声」手順を使用してください。
+
 ## Hardware Mode
 
 実機で検証するときだけ、明示的にHardware Modeを選択してください。今回の開発・検証では実機へ接続していません。
