@@ -204,3 +204,21 @@ Palmimoの円形ディスプレイについては、公式SDKの公開APIが表�
 4. 管理画面右側の`OUT CAPTURE / FACE SNAPSHOT`を確認します。
 
 この機能は公式Palmimo APIの範囲に合わせています。参照：[Palmimo Python API Reference](https://github.com/Jizai-inc/palmimo-devkit/blob/main/doc/reference/api-reference.md)
+
+## Piper音声
+
+Palmimo SDKの音声機能が使用する`piper-plus[cpu]`をプロジェクト依存へ追加しています。日本語の標準モデルはリポジトリへ同梱せず、Palmimo SDK共有キャッシュへ配置します。
+
+```powershell
+$voiceDir = "$env:USERPROFILE\.cache\palmimo\models\piper\ja_JP-tsukuyomi-chan-medium"
+New-Item -ItemType Directory -Force $voiceDir | Out-Null
+uv run python -m piper_plus --download-model ja_JP-tsukuyomi-chan-medium --data-dir $voiceDir --download-dir $voiceDir
+```
+
+Simulator Modeではゲーム内の発声テキストをログで確認できます。Piper自体の日本語音声生成をPCで確認する場合は、次のコマンドを使用します。
+
+```powershell
+uv run python -m piper_plus -m "$voiceDir\tsukuyomi-chan-6lang-fp16.onnx" -f "$env:TEMP\palmimo-daruma-test.wav" -- "だるまさんがころんだ"
+```
+
+このモデルは利用時に`Piper Plus:つくよみちゃん`のクレジット表記が必要です。モデルは自動取得・キャッシュされますが、リポジトリにはコミットしません。利用条件はモデル配布元を確認してください。

@@ -9,6 +9,7 @@ dependencies = [
     "mediapipe>=0.10.20",
     "numpy>=1.26",
     "palmimo-sdk[face,hardware,speech,vision]>=0.1.5",
+    "piper-plus[cpu]>=2.1.0",
     "uvicorn[standard]>=0.34.0",
 ]
 
