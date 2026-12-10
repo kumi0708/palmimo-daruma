@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -123,12 +124,15 @@ class MediaPipePoseDetector:
         )
         self._landmarker = mp.tasks.vision.PoseLandmarker.create_from_options(options)
         self._timestamp_ms = 0
+        self.last_inference_ms = 0.0
 
     def detect(self, bgr_frame: Any, timestamp_ms: int | None = None) -> list[PoseObservation]:
         rgb_frame = self._cv2.cvtColor(bgr_frame, self._cv2.COLOR_BGR2RGB)
         image = self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=rgb_frame)
         self._timestamp_ms = max(self._timestamp_ms + 1, timestamp_ms or 0)
+        started = time.perf_counter()
         result = self._landmarker.detect_for_video(image, self._timestamp_ms)
+        self.last_inference_ms = (time.perf_counter() - started) * 1000.0
         observations: list[PoseObservation] = []
         for landmarks in result.pose_landmarks:
             points = {

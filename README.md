@@ -102,3 +102,41 @@ Player IDは顔認証やフレーム配列順ではなく、バウンディン�
 - [System Architecture](https://github.com/Jizai-inc/palmimo-devkit/blob/main/doc/explanation/architecture.md)
 - [MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker)
 - [Palmimo App Manifest](https://github.com/Jizai-inc/palmimo-devkit/blob/main/doc/reference/app-manifest.md)
+
+## 姿勢モデルとWebカメラ
+
+モデル取得用スクリプトを用意しています。モデルはサイズとライセンスの都合でGitへ同梱せず、`models/*.task`もGit管理対象外です。
+
+```bash
+uv run python scripts/setup_pose_model.py
+```
+
+このスクリプトはGoogleの公式MediaPipe Pose Landmarker LiteモデルをHTTPSで取得し、SHA-256を表示します。モデルはApache License 2.0です。出典とライセンスは[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)に記載しています。姿勢推定はローカルで実行し、外部の有料AI APIは使用しません。
+
+Simulator Modeの初期値は実機不要のSynthetic入力です。PCのWebカメラを使う場合は、モデルを配置したうえで次のように起動します。
+
+```bash
+uv run python main.py --mode simulator --camera-input webcam --camera-device 0 --play-mode multiplayer --player-count 2
+```
+
+モデル未配置、カメラ未接続の場合もアプリは起動しますが、人物状態は`UNKNOWN`になります。実機接続テストはまだ実施していません。
+
+## フロントエンド
+
+`frontend/`にReact + TypeScript + Vite + Three.jsのソースを配置しています。開発者がUIを変更するときだけNode.jsでビルドし、生成物を`web/`へ出力します。
+
+```bash
+cd frontend
+npm install
+npm run build
+```
+
+Portalは`web/`に生成済みのHTML/CSS/JavaScriptだけをFastAPIから配信するため、インストール時にNode.jsは必要ありません。`/`はオペレーター用コンソール、`/play`は観客向け画面です。カメラフレーム、骨格オーバーレイ、3D Palmimo、Motion Score、状態履歴、操作パネル、設定ダイアログを含みます。
+
+## ゲームモードとゴール
+
+Portalの設定で`SOLO`、`MULTIPLAYER`、`SURVIVAL`、`TIME_ATTACK`、`PRACTICE`を選択できます。`PRACTICE`は動作を可視化しますがアウトにはしません。
+
+ゴール判定の初期値は安全な`MANUAL`です。`IMAGE_LINE`は固定カメラ画像上の正規化X座標を使う候補判定、`EXTERNAL_CAMERA`は将来の固定カメラ連携用設定です。単眼カメラから実距離は推定しません。
+
+設定変更は次のラウンドから適用されます。ゲーム状態、Player ID、動作スコア、カメラFPS、MediaPipe推論時間はWebSocketで更新します。

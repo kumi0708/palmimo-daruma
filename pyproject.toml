@@ -9,5 +9,10 @@ dependencies = [
     "mediapipe>=0.10.20",
     "numpy>=1.26",
     "palmimo-sdk[face,hardware,speech,vision]>=0.1.5",
-    "uvicorn>=0.34.0",
+    "uvicorn[standard]>=0.34.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
 ]

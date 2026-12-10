@@ -9,10 +9,11 @@ import threading
 import time
 from collections import deque
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Callable, Protocol
 
 from .model import (
     DIFFICULTIES,
+    CameraSnapshot,
     GameSnapshot,
     GameState,
     PlayerSnapshot,
@@ -32,6 +33,8 @@ LOGGER = logging.getLogger(__name__)
 class PoseSource(Protocol):
     def read(self) -> list[PoseObservation]: ...
     def close(self) -> None: ...
+    def telemetry(self) -> CameraSnapshot: ...
+    def latest_jpeg(self) -> bytes | None: ...
 
 
 class SimulatorPoseSource:
@@ -51,24 +54,130 @@ class SimulatorPoseSource:
     def close(self) -> None:
         return None
 
+    def telemetry(self) -> CameraSnapshot:
+        return CameraSnapshot(source="synthetic", available=False, pose_count=self.player_count)
+
+    def latest_jpeg(self) -> bytes | None:
+        return None
+
 
 class CameraPoseSource:
     """Palmimo HeadCameraとMediaPipe Pose Landmarkerをつなぐソース。"""
 
     def __init__(self, robot: PalmimoRobotAdapter, model_path: str, max_players: int) -> None:
         self.robot = robot
-        self.detector = MediaPipePoseDetector(model_path, num_poses=max_players)
-        self.timestamp_ms = 0
+        self._source = FramePoseSource(
+            source_name="palmimo_camera",
+            reader=self.robot.camera.read,
+            model_path=model_path,
+            max_players=max_players,
+        )
 
     def read(self) -> list[PoseObservation]:
-        ok, frame = self.robot.camera.read()
-        if not ok:
-            return []
-        self.timestamp_ms = int(time.monotonic() * 1000)
-        return self.detector.detect(frame, self.timestamp_ms)
+        return self._source.read()
 
     def close(self) -> None:
-        self.detector.close()
+        self._source.close()
+
+    def telemetry(self) -> CameraSnapshot:
+        return self._source.telemetry()
+
+    def latest_jpeg(self) -> bytes | None:
+        return self._source.latest_jpeg()
+
+
+class OpenCVCameraPoseSource:
+    """Windows/macOSのWebカメラをSimulator Modeで利用するPoseSource。"""
+
+    def __init__(self, device: int, model_path: str, max_players: int) -> None:
+        import cv2
+
+        self._cv2 = cv2
+        self.capture = cv2.VideoCapture(device)
+        if not self.capture.isOpened():
+            self.capture.release()
+            raise RuntimeError(f"Webカメラを開けません: device={device}")
+        self._source = FramePoseSource(
+            source_name=f"webcam:{device}",
+            reader=self.capture.read,
+            model_path=model_path,
+            max_players=max_players,
+        )
+
+    def read(self) -> list[PoseObservation]:
+        return self._source.read()
+
+    def close(self) -> None:
+        self._source.close()
+        self.capture.release()
+
+    def telemetry(self) -> CameraSnapshot:
+        return self._source.telemetry()
+
+    def latest_jpeg(self) -> bytes | None:
+        return self._source.latest_jpeg()
+
+
+class FramePoseSource:
+    """フレーム取得、Pose Landmarker推論、JPEGスナップショット、性能計測の共通部。"""
+
+    def __init__(
+        self,
+        source_name: str,
+        reader: Callable[[], tuple[bool, Any]],
+        model_path: str,
+        max_players: int,
+    ) -> None:
+        import cv2
+
+        self._cv2 = cv2
+        self._reader = reader
+        self._detector = MediaPipePoseDetector(model_path, num_poses=max_players)
+        self._source_name = source_name
+        self._lock = threading.Lock()
+        self._jpeg: bytes | None = None
+        self._last_frame_time = 0.0
+        self._fps = 0.0
+        self._frame_width = 0
+        self._frame_height = 0
+        self._pose_count = 0
+
+    def read(self) -> list[PoseObservation]:
+        ok, frame = self._reader()
+        if not ok or frame is None:
+            return []
+        now = time.monotonic()
+        if self._last_frame_time:
+            instant_fps = 1.0 / max(now - self._last_frame_time, 1e-6)
+            self._fps = instant_fps if not self._fps else self._fps * 0.85 + instant_fps * 0.15
+        self._last_frame_time = now
+        self._frame_height, self._frame_width = frame.shape[:2]
+        observations = self._detector.detect(frame, int(now * 1000))
+        self._pose_count = len(observations)
+        ok_jpeg, encoded = self._cv2.imencode(".jpg", frame, [int(self._cv2.IMWRITE_JPEG_QUALITY), 82])
+        if ok_jpeg:
+            with self._lock:
+                self._jpeg = encoded.tobytes()
+        return observations
+
+    def close(self) -> None:
+        self._detector.close()
+
+    def telemetry(self) -> CameraSnapshot:
+        return CameraSnapshot(
+            source=self._source_name,
+            available=self._last_frame_time > 0,
+            fps=round(self._fps, 2),
+            inference_ms=round(self._detector.last_inference_ms, 2),
+            pose_count=self._pose_count,
+            frame_width=self._frame_width,
+            frame_height=self._frame_height,
+            last_frame_at=self._last_frame_time,
+        )
+
+    def latest_jpeg(self) -> bytes | None:
+        with self._lock:
+            return self._jpeg
 
 
 class GameManager:
@@ -106,9 +215,22 @@ class GameManager:
                 self.pose_source = EmptyPoseSource()
         else:
             self.robot = MockRobotAdapter(settings)
-            self.pose_source = SimulatorPoseSource(settings.player_count, settings.seed)
+            if settings.camera_input == "webcam":
+                model_path = str(Path(model_path_for(settings)).resolve())
+                try:
+                    self.pose_source = OpenCVCameraPoseSource(
+                        settings.camera_device,
+                        model_path,
+                        settings.player_count,
+                    )
+                except (FileNotFoundError, RuntimeError) as exc:
+                    LOGGER.warning("Webカメラ入力を初期化できません: %s", exc)
+                    self.pose_source = EmptyPoseSource(source="webcam")
+            else:
+                self.pose_source = SimulatorPoseSource(settings.player_count, settings.seed)
 
         self.robot.initialize()
+        self._snapshot.camera = self.pose_source.telemetry()
         self._transition(GameState.IDLE, "待機中")
 
     def start(self) -> None:
@@ -173,7 +295,15 @@ class GameManager:
         """Webからの変更を次ラウンド用に保持する。"""
         with self._lock:
             candidate = self.settings.__dict__.copy()
-            for key in ("difficulty", "motion_threshold", "volume", "game_time"):
+            for key in (
+                "difficulty",
+                "motion_threshold",
+                "volume",
+                "game_time",
+                "play_mode",
+                "goal_mode",
+                "goal_line_x",
+            ):
                 if key in values:
                     candidate[key] = values[key]
             if candidate["difficulty"] not in DIFFICULTIES:
@@ -181,8 +311,15 @@ class GameManager:
             candidate["motion_threshold"] = float(candidate["motion_threshold"])
             candidate["volume"] = int(candidate["volume"])
             candidate["game_time"] = int(candidate["game_time"])
+            candidate["goal_line_x"] = float(candidate["goal_line_x"])
+            if candidate["play_mode"] not in {"solo", "multiplayer", "survival", "time_attack", "practice"}:
+                raise ValueError("play_mode is invalid")
+            if candidate["goal_mode"] not in {"manual", "image_line", "external_camera"}:
+                raise ValueError("goal_mode is invalid")
             if not 0.0 < candidate["motion_threshold"] <= 1.0:
                 raise ValueError("motion_thresholdが不正です")
+            if not 0.0 < candidate["goal_line_x"] < 1.0:
+                raise ValueError("goal_line_x is invalid")
             self._pending_settings = Settings(**candidate)
             return self._pending_settings
 
@@ -194,8 +331,12 @@ class GameManager:
             snapshot.remaining_seconds = max(0.0, self.settings.game_time - snapshot.elapsed_seconds)
             snapshot.players = list(self._players.values())
             snapshot.robot = self.robot.snapshot()
+            snapshot.camera = self.pose_source.telemetry()
             snapshot.updated_at = time.time()
             return snapshot.to_dict()
+
+    def camera_jpeg(self) -> bytes | None:
+        return self.pose_source.latest_jpeg()
 
     def shutdown(self) -> None:
         self._stop_event.set()
@@ -219,6 +360,9 @@ class GameManager:
                     self._transition(GameState.TIME_UP, "時間切れ")
                     break
                 self._play_round()
+                if any(player.status == PlayerStatus.GOAL for player in self._players.values()):
+                    self._transition(GameState.GAME_CLEAR, "goal reached")
+                    break
                 if all(player.status in (PlayerStatus.OUT, PlayerStatus.GOAL) for player in self._players.values()):
                     self._transition(GameState.GAME_OVER, "全員がゴールまたはアウトになりました")
                     break
@@ -239,6 +383,7 @@ class GameManager:
                     id=item.player_id,
                     status=PlayerStatus.SAFE,
                     confidence=item.observation.confidence if item.observation else 0.0,
+                    bounding_box=_bbox_dict(item.observation),
                     visible=item.visible,
                     last_seen_at=item.last_seen_at,
                 )
@@ -323,13 +468,18 @@ class GameManager:
         player.visible = True
         player.confidence = observation.confidence
         player.last_seen_at = now
+        player.bounding_box = _bbox_dict(observation)
+        player.landmarks = _landmarks_list(observation)
         player.motion_score = score.total
         player.body_motion_score = score.body_motion
         player.joint_motion_score = score.joint_motion
         if score.valid and score.total >= self.settings.difficulty_config.motion_threshold:
             sustained.setdefault(player_id, now)
             player.status = PlayerStatus.MOVING
-            if now - sustained[player_id] >= self.settings.difficulty_config.motion_duration_ms / 1000:
+            if (
+                self.settings.play_mode != "practice"
+                and now - sustained[player_id] >= self.settings.difficulty_config.motion_duration_ms / 1000
+            ):
                 player.status = PlayerStatus.OUT
                 self.robot.set_expression("angry")
                 self.robot.look(yaw=0.25)
@@ -341,6 +491,14 @@ class GameManager:
         else:
             sustained.pop(player_id, None)
             player.status = PlayerStatus.SAFE
+        if self.settings.goal_mode == "image_line" and self._crossed_image_goal(observation):
+            self.mark_goal(player_id)
+
+    def _crossed_image_goal(self, observation: PoseObservation) -> bool:
+        """画像座標のゴールライン判定。単眼カメラから実距離は推定しない。"""
+        ankle_ids = (27, 28)
+        ankles = [observation.landmarks[index].x for index in ankle_ids if index in observation.landmarks]
+        return bool(ankles) and max(ankles) >= self.settings.goal_line_x
 
     def _apply_pending_settings(self) -> None:
         if self._pending_settings is not None:
@@ -371,10 +529,19 @@ class GameManager:
 
 
 class EmptyPoseSource:
+    def __init__(self, source: str = "unavailable") -> None:
+        self.source = source
+
     def read(self) -> list[PoseObservation]:
         return []
 
     def close(self) -> None:
+        return None
+
+    def telemetry(self) -> CameraSnapshot:
+        return CameraSnapshot(source=self.source, available=False)
+
+    def latest_jpeg(self) -> bytes | None:
         return None
 
 
@@ -398,6 +565,26 @@ def _synthetic_pose(center_x: float) -> PoseObservation:
         28: PoseLandmark(center_x + 0.09, 0.96, visibility=0.9),
     }
     return PoseObservation(points, confidence=0.94, bbox=(center_x - 0.18, 0.25, 0.36, 0.75))
+
+
+def _bbox_dict(observation: PoseObservation | None) -> dict[str, float]:
+    if observation is None:
+        return {}
+    x, y, width, height = observation.bbox
+    return {"x": x, "y": y, "width": width, "height": height}
+
+
+def _landmarks_list(observation: PoseObservation) -> list[dict[str, float]]:
+    points = [{"x": 0.0, "y": 0.0, "z": 0.0, "visibility": 0.0} for _ in range(33)]
+    for index, point in observation.landmarks.items():
+        if 0 <= index < len(points):
+            points[index] = {
+                "x": point.x,
+                "y": point.y,
+                "z": point.z,
+                "visibility": point.visibility,
+            }
+    return points
 
 
 def _load_voice_patterns() -> dict[str, list[str]]:

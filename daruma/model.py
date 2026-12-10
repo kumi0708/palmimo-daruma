@@ -66,6 +66,10 @@ class Settings:
     volume: int = 70
     port: int = 8000
     pose_model: str = "models/pose_landmarker_lite.task"
+    camera_input: str = "synthetic"
+    camera_device: int = 0
+    goal_mode: str = "manual"
+    goal_line_x: float = 0.85
     seed: int = 2026
     body_weight: float = 0.6
     joint_weight: float = 0.4
@@ -109,6 +113,19 @@ class PlayerSnapshot:
     visible: bool = False
     last_seen_at: float = 0.0
     goal_reached: bool = False
+    landmarks: list[dict[str, float]] = field(default_factory=list)
+
+
+@dataclass
+class CameraSnapshot:
+    source: str = "synthetic"
+    available: bool = False
+    fps: float = 0.0
+    inference_ms: float = 0.0
+    pose_count: int = 0
+    frame_width: int = 0
+    frame_height: int = 0
+    last_frame_at: float = 0.0
 
 
 @dataclass
@@ -134,6 +151,7 @@ class GameSnapshot:
     active_player: str | None = None
     players: list[PlayerSnapshot] = field(default_factory=list)
     robot: RobotSnapshot = field(default_factory=RobotSnapshot)
+    camera: CameraSnapshot = field(default_factory=CameraSnapshot)
     history: list[dict[str, Any]] = field(default_factory=list)
     updated_at: float = 0.0
 

@@ -17,6 +17,10 @@ command = [
     "--motion-threshold", "{motion_threshold}",
     "--volume", "{volume}",
     "--port", "{port}",
+    "--camera-input", "{camera_input}",
+    "--camera-device", "{camera_device}",
+    "--goal-mode", "{goal_mode}",
+    "--goal-line-x", "{goal_line_x}",
     "{auto_start}",
 ]
 
@@ -31,7 +35,7 @@ description = "実機なしのSimulator Modeか、Palmimo実機のHardware Mode�
 
 [params.play_mode]
 type = "enum"
-choices = ["solo", "multiplayer"]
+choices = ["solo", "multiplayer", "survival", "time_attack", "practice"]
 default = "solo"
 description = "SOLOまたはMULTIPLAYER"
 
@@ -75,6 +79,32 @@ default = 8000
 min = 1024
 max = 65535
 description = "ブラウザ管理画面の待受ポート"
+
+[params.camera_input]
+type = "enum"
+choices = ["synthetic", "webcam"]
+default = "synthetic"
+description = "Simulator Modeの入力。合成姿勢またはPC Webカメラ"
+
+[params.camera_device]
+type = "int"
+default = 0
+min = 0
+max = 8
+description = "Webカメラのデバイス番号"
+
+[params.goal_mode]
+type = "enum"
+choices = ["manual", "image_line", "external_camera"]
+default = "manual"
+description = "ゴール判定方式"
+
+[params.goal_line_x]
+type = "float"
+default = 0.85
+min = 0.05
+max = 0.95
+description = "IMAGE_LINEの正規化X座標"
 
 [params.auto_start]
 type = "bool"

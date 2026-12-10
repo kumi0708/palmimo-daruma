@@ -2,3 +2,7 @@
 .uv-cache/
 __pycache__/
 *.pyc
+frontend/node_modules/
+frontend/*.tsbuildinfo
+models/*.task
+.pytest_cache/

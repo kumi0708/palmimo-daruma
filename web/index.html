@@ -1,44 +1,14 @@
 <!doctype html>
 <html lang="ja">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Palmimo Daruma</title>
-  <link rel="stylesheet" href="/styles.css">
-</head>
-<body>
-  <main class="shell">
-    <header class="topbar">
-      <div><span class="eyebrow">PALMIMO</span><h1>DARUMA</h1></div>
-      <div class="online"><span class="dot"></span><span id="system-status">SYSTEM ONLINE</span><span id="mode-badge">SIMULATOR</span></div>
-    </header>
-
-    <section class="hero-grid">
-      <article class="panel camera-panel">
-        <div class="panel-title"><span>LIVE CAMERA</span><span id="state-label">IDLE</span></div>
-        <div class="camera-placeholder"><div class="scanline"></div><div class="crosshair">+</div><p>POSE LANDMARK STREAM</p><small id="camera-message">Simulator input ready</small></div>
-      </article>
-      <article class="panel robot-panel">
-        <div class="panel-title">ROBOT STATUS</div>
-        <div class="robot-preview"><div class="robot-face" id="robot-face"><i></i><i></i><b></b></div><div class="robot-legs"><span></span><span></span><span></span></div></div>
-        <dl class="telemetry"><div><dt>EXPRESSION</dt><dd id="expression">IDLE</dd></div><div><dt>DIRECTION</dt><dd id="direction">FRONT</dd></div><div><dt>NECK P/Y</dt><dd id="neck">0.00 / 0.00</dd></div></dl>
-      </article>
-    </section>
-
-    <section class="panel state-panel">
-      <div class="panel-title">GAME STATE <span class="timer" id="timer">00:00</span></div>
-      <div class="state-flow" id="state-flow"><span>IDLE</span><b>→</b><span>TURN</span><b>→</b><span>CHANT</span><b>→</b><span>JUDGING</span><b>→</b><span>RESULT</span></div>
-      <p class="message" id="message">待機中</p>
-    </section>
-
-    <section class="lower-grid">
-      <article class="panel players-panel"><div class="panel-title">PLAYER STATUS</div><div id="players"><p class="muted">プレイヤー未登録</p></div></article>
-      <article class="panel graph-panel"><div class="panel-title">MOTION SCORE GRAPH</div><div class="bars" id="bars"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><small>real-time body + joint score</small></article>
-    </section>
-
-    <section class="controls"><button data-action="start" class="primary">START</button><button data-action="pause">PAUSE</button><button data-action="reset">RESET</button><button data-action="settings">SETTINGS</button><button data-action="emergency-stop" class="danger">EMERGENCY STOP</button></section>
-    <footer><span id="connection">WS CONNECTING</span><span>Palmimo Daruma / local operation console</span></footer>
-  </main>
-  <script src="/app.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#071015" />
+    <title>PALMIMO DARUMA</title>
+    <script type="module" crossorigin src="/assets/index.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
 </html>

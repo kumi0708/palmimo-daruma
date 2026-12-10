@@ -17,7 +17,11 @@ LOGGER = logging.getLogger("palmimo_daruma")
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Palmimo Daruma Webアプリ")
     parser.add_argument("--mode", choices=("simulator", "hardware"), default="simulator")
-    parser.add_argument("--play-mode", choices=("solo", "multiplayer"), default="solo")
+    parser.add_argument(
+        "--play-mode",
+        choices=("solo", "multiplayer", "survival", "time_attack", "practice"),
+        default="solo",
+    )
     parser.add_argument("--difficulty", choices=tuple(DIFFICULTIES), default="normal")
     parser.add_argument("--player-count", type=int, default=1)
     parser.add_argument("--game-time", type=int, default=60)
@@ -26,6 +30,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--pose-model", default="models/pose_landmarker_lite.task")
+    parser.add_argument("--camera-input", choices=("synthetic", "webcam"), default="synthetic")
+    parser.add_argument("--camera-device", type=int, default=0)
+    parser.add_argument("--goal-mode", choices=("manual", "image_line", "external_camera"), default="manual")
+    parser.add_argument("--goal-line-x", type=float, default=0.85)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--no-web", action="store_true", help="WebサーバーなしでSimulatorを自動実行する開発用オプション")
     parser.add_argument("--autostart", action="store_true", help="起動時にゲームを開始する")
@@ -40,6 +48,8 @@ def parse_args() -> argparse.Namespace:
         parser.error("--motion-threshold は0より大きく1以下で指定してください")
     if not 0 <= args.volume <= 100:
         parser.error("--volume は0から100の範囲で指定してください")
+    if not 0.0 < args.goal_line_x < 1.0:
+        parser.error("--goal-line-x は0から1の間で指定してください")
     if not 1024 <= args.port <= 65535:
         parser.error("--port は1024から65535の範囲で指定してください")
     return args
@@ -58,6 +68,10 @@ def main() -> None:
         volume=args.volume,
         port=args.port,
         pose_model=args.pose_model,
+        camera_input=args.camera_input,
+        camera_device=args.camera_device,
+        goal_mode=args.goal_mode,
+        goal_line_x=args.goal_line_x,
         seed=args.seed,
     )
     manager = GameManager(settings)

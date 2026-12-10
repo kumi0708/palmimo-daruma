@@ -7,7 +7,8 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, WebSocket
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
 
 from .game import GameManager
 
@@ -15,22 +16,38 @@ from .game import GameManager
 def create_app(manager: GameManager) -> FastAPI:
     app = FastAPI(title="Palmimo Daruma", version="0.1.0")
     web_dir = Path(__file__).resolve().parent.parent / "web"
+    assets_dir = web_dir / "assets"
+    if assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
 
     @app.get("/", include_in_schema=False)
     async def index() -> FileResponse:
         return FileResponse(web_dir / "index.html")
 
+    @app.get("/play", include_in_schema=False)
+    async def play() -> FileResponse:
+        return FileResponse(web_dir / "index.html")
+
     @app.get("/app.js", include_in_schema=False)
     async def app_js() -> FileResponse:
-        return FileResponse(web_dir / "app.js", media_type="text/javascript")
+        bundled = web_dir / "assets" / "index.js"
+        return FileResponse(bundled if bundled.is_file() else web_dir / "app.js", media_type="text/javascript")
 
     @app.get("/styles.css", include_in_schema=False)
     async def styles_css() -> FileResponse:
-        return FileResponse(web_dir / "styles.css", media_type="text/css")
+        bundled = web_dir / "assets" / "index.css"
+        return FileResponse(bundled if bundled.is_file() else web_dir / "styles.css", media_type="text/css")
 
     @app.get("/api/state")
     async def state() -> dict[str, Any]:
         return manager.snapshot()
+
+    @app.get("/api/camera.jpg")
+    async def camera_jpeg() -> Response:
+        jpeg = manager.camera_jpeg()
+        if jpeg is None:
+            raise HTTPException(status_code=404, detail="カメラフレームはまだありません")
+        return Response(content=jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
     @app.post("/api/start")
     async def start() -> dict[str, Any]:
