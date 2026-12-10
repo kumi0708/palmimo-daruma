@@ -189,3 +189,18 @@ uv run python main.py --mode simulator --play-mode multiplayer --player-count 2
 - `audio`
 
 Portalから変更できる主な項目は、Simulator / Hardware、プレイモード、難易度、プレイヤー数、ゲーム時間、動作検出閾値、音量、カメラ入力、ゴール判定方式です。Portalが実行するPython依存は`pyproject.toml`とGit管理された`uv.lock`から解決されます。
+
+## OUT時の顔キャプチャ
+
+カメラ映像が利用できるSimulator Mode（PC Webカメラ）またはHardware Modeでプレイヤーが`OUT`になると、判定時のフレームから顔付近を切り出してメモリ上に一時保持します。管理画面の`OUT CAPTURE / FACE SNAPSHOT`に表示され、次の`RESET`で破棄されます。画像はディスクへ保存せず、外部サービスにも送信しません。
+
+Palmimoの円形ディスプレイについては、公式SDKの公開APIが表情（expression）の制御を提供しており、任意のカメラ画像を表示するAPIは確認できないため、顔写真を実機ディスプレイへ送る処理は実装していません。OUT時の実機表示は従来どおり`ANGRY`表情です。任意画像表示を追加する場合は、公式SDKに対応APIが追加された後にAdapter経由で実装してください。
+
+顔キャプチャの確認手順：
+
+1. `uv run python scripts/setup_pose_model.py`でPose Landmarkerモデルを用意します。
+2. `uv run python main.py --mode simulator --camera-input webcam --camera-device 0`を起動します。
+3. `http://localhost:8000/`でSTARTし、JUDGING中に身体を動かしてOUT判定を発生させます。
+4. 管理画面右側の`OUT CAPTURE / FACE SNAPSHOT`を確認します。
+
+この機能は公式Palmimo APIの範囲に合わせています。参照：[Palmimo Python API Reference](https://github.com/Jizai-inc/palmimo-devkit/blob/main/doc/reference/api-reference.md)

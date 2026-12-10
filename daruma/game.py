@@ -16,6 +16,7 @@ from .model import (
     CameraSnapshot,
     GameSnapshot,
     GameState,
+    OutCaptureSnapshot,
     PlayerSnapshot,
     PlayerStatus,
     PoseLandmark,
@@ -201,6 +202,7 @@ class GameManager:
         self._pending_settings: Settings | None = None
         self._random = random.Random(settings.seed)
         self._voice_patterns = _load_voice_patterns()
+        self._out_capture_jpeg: bytes | None = None
         self._snapshot = GameSnapshot(mode=settings.mode, robot=RobotSnapshot(mode=settings.mode))
         self.robot: RobotInterface
         self.pose_source: PoseSource
@@ -270,6 +272,7 @@ class GameManager:
             self._tracker = PlayerTracker(self.settings.player_count)
             self._motion_detector = MotionDetector(self.settings.body_weight, self.settings.joint_weight)
             self._snapshot = GameSnapshot(mode=self.settings.mode, robot=self.robot.snapshot())
+            self._out_capture_jpeg = None
             self._transition(GameState.IDLE, "待機中")
 
     def emergency_stop(self) -> None:
@@ -337,6 +340,10 @@ class GameManager:
 
     def camera_jpeg(self) -> bytes | None:
         return self.pose_source.latest_jpeg()
+
+    def out_capture_jpeg(self) -> bytes | None:
+        with self._lock:
+            return self._out_capture_jpeg
 
     def shutdown(self) -> None:
         self._stop_event.set()
@@ -481,6 +488,7 @@ class GameManager:
                 and now - sustained[player_id] >= self.settings.difficulty_config.motion_duration_ms / 1000
             ):
                 player.status = PlayerStatus.OUT
+                self._capture_out_player(player_id, observation)
                 self.robot.set_expression("angry")
                 self.robot.look(yaw=0.25)
                 self.robot.speak(
@@ -499,6 +507,58 @@ class GameManager:
         ankle_ids = (27, 28)
         ankles = [observation.landmarks[index].x for index in ankle_ids if index in observation.landmarks]
         return bool(ankles) and max(ankles) >= self.settings.goal_line_x
+
+    def _capture_out_player(self, player_id: str, observation: PoseObservation) -> None:
+        """アウト判定時の顔領域をメモリ上へ一時保持する。画像は保存・送信しない。"""
+        jpeg = self.pose_source.latest_jpeg()
+        if jpeg is None:
+            return
+        try:
+            import cv2
+            import numpy as np
+
+            frame = cv2.imdecode(np.frombuffer(jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
+            if frame is None:
+                return
+            height, width = frame.shape[:2]
+            face_points = [
+                point
+                for index, point in observation.landmarks.items()
+                if index <= 10 and point.visibility >= 0.35
+            ]
+            if len(face_points) >= 2:
+                xs = [point.x for point in face_points]
+                ys = [point.y for point in face_points]
+                x0, x1 = min(xs), max(xs)
+                y0, y1 = min(ys), max(ys)
+                padding_x = max(x1 - x0, 0.04) * 0.55
+                padding_y = max(y1 - y0, 0.05) * 0.7
+            else:
+                x, y, box_width, box_height = observation.bbox
+                x0, x1 = x, x + box_width
+                y0, y1 = y, y + box_height * 0.45
+                padding_x = box_width * 0.08
+                padding_y = box_height * 0.06
+            left = max(0, int((x0 - padding_x) * width))
+            top = max(0, int((y0 - padding_y) * height))
+            right = min(width, int((x1 + padding_x) * width))
+            bottom = min(height, int((y1 + padding_y) * height))
+            if right <= left or bottom <= top:
+                return
+            crop = frame[top:bottom, left:right]
+            ok, encoded = cv2.imencode(".jpg", crop, [int(cv2.IMWRITE_JPEG_QUALITY), 88])
+            if not ok:
+                return
+            self._out_capture_jpeg = encoded.tobytes()
+            with self._lock:
+                self._snapshot.out_capture = OutCaptureSnapshot(
+                    player_id=player_id,
+                    available=True,
+                    captured_at=time.time(),
+                    source=self.pose_source.telemetry().source,
+                )
+        except Exception:
+            LOGGER.exception("アウト時の顔キャプチャに失敗しました")
 
     def _apply_pending_settings(self) -> None:
         if self._pending_settings is not None:

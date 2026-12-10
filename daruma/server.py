@@ -49,6 +49,13 @@ def create_app(manager: GameManager) -> FastAPI:
             raise HTTPException(status_code=404, detail="カメラフレームはまだありません")
         return Response(content=jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
+    @app.get("/api/out-capture.jpg")
+    async def out_capture_jpeg() -> Response:
+        jpeg = manager.out_capture_jpeg()
+        if jpeg is None:
+            raise HTTPException(status_code=404, detail="アウト時の顔キャプチャはまだありません")
+        return Response(content=jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
     @app.post("/api/start")
     async def start() -> dict[str, Any]:
         manager.start()

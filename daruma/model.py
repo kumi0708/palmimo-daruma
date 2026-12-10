@@ -129,6 +129,14 @@ class CameraSnapshot:
 
 
 @dataclass
+class OutCaptureSnapshot:
+    player_id: str | None = None
+    available: bool = False
+    captured_at: float = 0.0
+    source: str = "none"
+
+
+@dataclass
 class RobotSnapshot:
     mode: str = "simulator"
     connected: bool = False
@@ -152,6 +160,7 @@ class GameSnapshot:
     players: list[PlayerSnapshot] = field(default_factory=list)
     robot: RobotSnapshot = field(default_factory=RobotSnapshot)
     camera: CameraSnapshot = field(default_factory=CameraSnapshot)
+    out_capture: OutCaptureSnapshot = field(default_factory=OutCaptureSnapshot)
     history: list[dict[str, Any]] = field(default_factory=list)
     updated_at: float = 0.0
 
