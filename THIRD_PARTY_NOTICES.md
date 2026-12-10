@@ -19,7 +19,7 @@ The model file is not committed to this repository. Run `uv run python scripts/s
 - Engine package: `piper-plus` (MIT)
 - Model: `ja_JP-tsukuyomi-chan-medium`
 - Source: <https://huggingface.co/ayousanz/piper-plus-tsukuyomi-chan>
-- Runtime dependency: `piper-plus[cpu]` with ONNX Runtime
+- Runtime dependency: `piper-plus` with ONNX Runtime (CPU)
 - Distribution: downloaded to the Palmimo SDK shared model cache; not committed to this repository
 - Credit: Generated audio must include `Piper Plus:つくよみちゃん`
 - Terms: Review the model repository's usage restrictions before distributing generated audio or deploying the application.
