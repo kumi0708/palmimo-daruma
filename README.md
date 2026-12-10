@@ -140,3 +140,44 @@ Portalの設定で`SOLO`、`MULTIPLAYER`、`SURVIVAL`、`TIME_ATTACK`、`PRACTIC
 ゴール判定の初期値は安全な`MANUAL`です。`IMAGE_LINE`は固定カメラ画像上の正規化X座標を使う候補判定、`EXTERNAL_CAMERA`は将来の固定カメラ連携用設定です。単眼カメラから実距離は推定しません。
 
 設定変更は次のラウンドから適用されます。ゲーム状態、Player ID、動作スコア、カメラFPS、MediaPipe推論時間はWebSocketで更新します。
+
+## 現在の検証状況
+
+Simulator Modeを開発の基準環境としています。実機の接続、モーター駆動、Palmimo内蔵カメラによる検証はまだ行っていません。
+
+自動テストはリポジトリ内の`.venv`で実行します。
+
+```bash
+uv run pytest -q
+```
+
+現在のテスト内容は次のとおりです。
+
+- 動作スコアの基準姿勢・信頼度判定
+- 複数プレイヤーの安定ID追跡
+- Portal Manifestの必須デバイス・設定項目
+- Hardware Modeを使わないSimulatorゲームの終端遷移
+
+Simulatorの起動確認は次のコマンドで行えます。
+
+```bash
+uv run python main.py --mode simulator --play-mode practice --difficulty easy --game-time 10 --no-web
+```
+
+ブラウザ画面とWebSocketを確認する場合は、別のターミナルで次を実行します。
+
+```bash
+uv run python main.py --mode simulator --play-mode multiplayer --player-count 2
+```
+
+その後、`http://localhost:8000/`を開いて操作コンソールを表示します。観客向け画面は`http://localhost:8000/play`です。
+
+## Portal Manifestの設定
+
+`palmimo.toml`では次のデバイスを宣言しています。
+
+- `motor_display`
+- `camera`
+- `audio`
+
+Portalから変更できる主な項目は、Simulator / Hardware、プレイモード、難易度、プレイヤー数、ゲーム時間、動作検出閾値、音量、カメラ入力、ゴール判定方式です。Portalが実行するPython依存は`pyproject.toml`とGit管理された`uv.lock`から解決されます。
