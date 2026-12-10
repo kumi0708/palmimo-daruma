@@ -2,31 +2,85 @@
 # 仕様: https://github.com/Jizai-inc/palmimo-devkit/blob/main/doc/reference/app-manifest.md
 
 schema = 1
+name = "palmimo-daruma"
+description = "Palmimoが鬼になる、だるまさんがころんだ。Simulator Mode対応。"
+url = "http://{host}:{port}/"
 
-# アプリ名。英小文字・数字・ハイフン（先頭は英字、40 文字まで）。
-# 端末上の ID は「<入れた場所>.<name>」になる（GitHub なら owner 名、zip なら zip）。
-name = "my-app"
-description = "Palmimo アプリのテンプレート。Portal で設定した値をログに出します。"
+# Portalはアプリディレクトリでこの配列をuv run経由で起動する。
+command = [
+    "python", "main.py",
+    "--mode", "{mode}",
+    "--play-mode", "{play_mode}",
+    "--difficulty", "{difficulty}",
+    "--player-count", "{player_count}",
+    "--game-time", "{game_time}",
+    "--motion-threshold", "{motion_threshold}",
+    "--volume", "{volume}",
+    "--port", "{port}",
+    "{auto_start}",
+]
 
-# 起動コマンド。シェルは通さないので配列で書く。{param} は下の params の値に置き換わる。
-# Portal はこれをアプリのディレクトリで `uv run` 経由で実行する。
-command = ["python", "main.py", "--message", "{message}", "--repeat", "{repeat}"]
+# サーボ／円形ディスプレイ、ヘッドカメラ、スピーカーを使用する。
+devices = ["motor_display", "camera", "audio"]
 
-# 使うデバイス。camera / audio / motor_display から選ぶ。書かなければどのデバイスも開けない。
-# devices = ["motor_display"]
+[params.mode]
+type = "enum"
+choices = ["simulator", "hardware"]
+default = "simulator"
+description = "実機なしのSimulator Modeか、Palmimo実機のHardware Modeか"
 
-[params.message]
-type = "string"
-default = "こんにちは、Palmimo!"
-max_length = 100
-description = "ログに出すメッセージ"
+[params.play_mode]
+type = "enum"
+choices = ["solo", "multiplayer"]
+default = "solo"
+description = "SOLOまたはMULTIPLAYER"
 
-[params.repeat]
+[params.difficulty]
+type = "enum"
+choices = ["easy", "normal", "hard", "oni"]
+default = "normal"
+description = "難易度。判定閾値、猶予、監視時間、フェイント率を切り替える"
+
+[params.player_count]
 type = "int"
-default = 3
+default = 1
 min = 1
-max = 10
-description = "くり返す回数"
+max = 4
+description = "プレイヤー数（最大4人）"
+
+[params.game_time]
+type = "int"
+default = 60
+min = 10
+max = 600
+description = "ゲーム時間（秒）"
+
+[params.motion_threshold]
+type = "float"
+default = 0.03
+min = 0.001
+max = 1.0
+description = "姿勢差分による動作検出閾値"
+
+[params.volume]
+type = "int"
+default = 70
+min = 0
+max = 100
+description = "音量（0でミュート）"
+
+[params.port]
+type = "int"
+default = 8000
+min = 1024
+max = 65535
+description = "ブラウザ管理画面の待受ポート"
+
+[params.auto_start]
+type = "bool"
+default = false
+flag = "--autostart"
+description = "起動時にゲームを自動開始する"
 
 # API キーなど、秘密にしたい値は env で宣言する。値は Portal の「環境変数」画面で入れる。
 # [env.EXAMPLE_API_KEY]

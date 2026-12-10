@@ -1,0 +1,13 @@
+[project]
+name = "palmimo-daruma"
+version = "0.1.0"
+description = "Palmimoが鬼になる、だるまさんがころんだ"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.115.0",
+    "mediapipe>=0.10.20",
+    "numpy>=1.26",
+    "palmimo-sdk[face,hardware,speech,vision]>=0.1.5",
+    "uvicorn>=0.34.0",
+]
