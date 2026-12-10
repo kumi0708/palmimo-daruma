@@ -164,6 +164,14 @@ Simulatorの起動確認は次のコマンドで行えます。
 uv run python main.py --mode simulator --play-mode practice --difficulty easy --game-time 10 --no-web
 ```
 
+PC Webカメラの疎通だけを確認する場合は、映像を保存せずに次のコマンドを実行します。`device 0`は必要に応じて変更してください。
+
+```bash
+uv run python scripts/test_webcam.py --device 0 --frames 30
+```
+
+このテストでは、カメラからのフレーム取得、人物検出数、MediaPipeの推論時間を確認します。
+
 ブラウザ画面とWebSocketを確認する場合は、別のターミナルで次を実行します。
 
 ```bash
